@@ -1,0 +1,48 @@
+version: "3.8"
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: ucms_db
+    command: ["--default-authentication-plugin=mysql_native_password"]
+    environment:
+      MYSQL_DATABASE: ucms
+      MYSQL_USER: ucms
+      MYSQL_PASSWORD: ucms
+      MYSQL_ROOT_PASSWORD: root
+#    ports:
+#      - "3306:3306"   # optional: expose DB to host tools
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    container_name: ucms_app
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      # Switch Spring profile to use MySQL (your application.yml has prod profile defined)
+      SPRING_PROFILES_ACTIVE: prod
+
+      # Override datasource URL so it points to the "db" container (NOT localhost)
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/ucms?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+
+      # These match the defaults in your prod profile; you can override here if needed
+      DB_USERNAME: ucms
+      DB_PASSWORD: ucms
+
+      # Optional: tighten CORS for your frontend origin
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
